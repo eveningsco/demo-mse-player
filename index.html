@@ -1,379 +1,83 @@
 <!doctype html>
-<html lang="en" class="h-full">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Evenings · Low-Latency Streaming Demo</title>
-  <meta name="description" content="A client-side demo that streams an Evenings station with app-controlled buffering to cut listener latency below what a normal browser player allows." />
-
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            ink: "#0b0b0d",
-            surface: "#141417",
-            raised: "#1b1b1f",
-            line: "#2a2a30",
-            dusk: "#f5a524",   // Evenings sunset
-            ember: "#f97316",
-            live: "#34d399",
-            danger: "#f87171",
-          },
-          fontFamily: {
-            mono: ['"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
-            sans: ['"IBM Plex Sans"', "ui-sans-serif", "system-ui", "sans-serif"],
-          },
-        },
-      },
-    };
-  </script>
-  <style>
-    body { background:
-      radial-gradient(1200px 500px at 50% -10%, rgba(245,165,36,0.08), transparent 60%),
-      #0b0b0d;
-    }
-    /* faint industrial grid */
-    .grid-bg {
-      background-image:
-        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
-      background-size: 40px 40px;
-    }
-    .pulse-dot { animation: pulse 1.6s ease-in-out infinite; }
-    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
-    .bar-fill { transition: width 0.25s linear; }
-    input[type="range"] { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 999px; background: #2a2a30; outline: none; }
-    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #f5a524; cursor: pointer; border: 2px solid #0b0b0d; }
-    input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #f5a524; cursor: pointer; border: 2px solid #0b0b0d; }
-  </style>
+  <title>Evenings</title>
+  <link rel="stylesheet" href="https://unpkg.com/tachyons@4.12.0/css/tachyons.min.css" />
 </head>
-<body class="h-full font-sans text-zinc-200 antialiased">
-  <div class="grid-bg min-h-full">
-  <div class="mx-auto max-w-3xl px-5 py-8 sm:py-12">
+<body class="bg-light-gray dark-gray sans-serif">
+  <main class="mw6 center ph4 pv5">
+    <h1 class="f4 fw6 mt0 mb1" id="stationName">The Garage</h1>
+    <p class="f6 gray mt0 mb4" id="status">&nbsp;</p>
 
-    <!-- Masthead -->
-    <header class="flex items-center justify-between border-b border-line pb-5">
-      <div class="flex items-center gap-3">
-        <div class="grid h-9 w-9 place-items-center rounded-md bg-dusk/10 ring-1 ring-dusk/30">
-          <span class="text-lg leading-none">🌇</span>
-        </div>
-        <div>
-          <div class="font-mono text-sm font-semibold tracking-[0.3em] text-zinc-100">EVENINGS</div>
-          <div class="font-mono text-[10px] uppercase tracking-[0.25em] text-zinc-500">evenings.fm</div>
-        </div>
-      </div>
-      <span class="font-mono text-[10px] uppercase tracking-[0.2em] text-dusk">Low-Latency Demo</span>
-    </header>
+    <button id="btn" class="f6 fw5 dark-gray bg-white ba b--gray br1 pv2 ph4 pointer">
+      Listen
+    </button>
 
-    <!-- Station line -->
-    <section class="mt-8 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <div class="font-mono text-[11px] uppercase tracking-[0.25em] text-zinc-500">Now tuned to</div>
-        <h1 id="stationName" class="mt-1 text-3xl font-semibold text-zinc-50">The Garage</h1>
-        <div class="mt-1 font-mono text-xs text-zinc-500">channel <span id="channelId" class="text-zinc-400">—</span></div>
-      </div>
-      <div class="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5">
-        <span id="statusDot" class="h-2 w-2 rounded-full bg-zinc-600"></span>
-        <span id="statusText" class="font-mono text-[11px] uppercase tracking-widest text-zinc-400">checking…</span>
-      </div>
-    </section>
+    <p class="f6 gray mt4" id="latency">&nbsp;</p>
+  </main>
 
-    <!-- Player -->
-    <main class="mt-6 overflow-hidden rounded-xl border border-line bg-surface">
-      <div class="flex flex-col items-center gap-6 px-6 py-10 sm:px-10">
-
-        <!-- Big latency readout -->
-        <div class="text-center">
-          <div class="font-mono text-[11px] uppercase tracking-[0.3em] text-zinc-500">Latency behind live</div>
-          <div class="mt-2 flex items-baseline justify-center gap-2">
-            <span id="depth" class="font-mono text-6xl font-bold tabular-nums text-dusk">—</span>
-            <span class="font-mono text-2xl text-zinc-500">s</span>
-          </div>
-          <div id="totalLatency" class="mt-1 font-mono text-[11px] text-zinc-600">&nbsp;</div>
-        </div>
-
-        <!-- Listen button -->
-        <button id="listenBtn"
-          class="group flex items-center gap-3 rounded-full bg-dusk px-8 py-3.5 font-mono text-sm font-semibold uppercase tracking-widest text-ink transition hover:bg-ember disabled:cursor-not-allowed disabled:opacity-40">
-          <svg id="iconPlay" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-          <svg id="iconStop" class="hidden h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
-          <span id="listenLabel">Listen live</span>
-        </button>
-
-        <!-- Volume -->
-        <div class="flex w-full max-w-xs items-center gap-3">
-          <svg class="h-4 w-4 shrink-0 text-zinc-500" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg>
-          <input id="volume" type="range" min="0" max="1" step="0.01" value="1" class="w-full" />
-        </div>
-      </div>
-
-      <!-- Readout strip -->
-      <div class="grid grid-cols-2 divide-x divide-line border-t border-line font-mono sm:grid-cols-4">
-        <div class="px-4 py-3">
-          <div class="text-[10px] uppercase tracking-widest text-zinc-600">Mode</div>
-          <div id="mMode" class="mt-0.5 text-sm text-zinc-300">—</div>
-        </div>
-        <div class="px-4 py-3">
-          <div class="text-[10px] uppercase tracking-widest text-zinc-600">Rate</div>
-          <div id="mRate" class="mt-0.5 text-sm text-zinc-300">—</div>
-        </div>
-        <div class="px-4 py-3">
-          <div class="text-[10px] uppercase tracking-widest text-zinc-600">Received</div>
-          <div id="mBytes" class="mt-0.5 text-sm text-zinc-300">—</div>
-        </div>
-        <div class="px-4 py-3">
-          <div class="text-[10px] uppercase tracking-widest text-zinc-600">Reconnects</div>
-          <div id="mReconn" class="mt-0.5 text-sm text-zinc-300">—</div>
-        </div>
-      </div>
-    </main>
-
-    <!-- Target latency control -->
-    <section class="mt-4 rounded-xl border border-line bg-surface px-6 py-5">
-      <div class="flex items-center justify-between">
-        <label for="target" class="font-mono text-[11px] uppercase tracking-widest text-zinc-400">Target cushion</label>
-        <span id="targetVal" class="font-mono text-sm text-dusk">0.5s</span>
-      </div>
-      <input id="target" type="range" min="0.2" max="2" step="0.1" value="0.5" class="mt-3 w-full" />
-      <p class="mt-2 font-mono text-[11px] leading-relaxed text-zinc-600">
-        How much audio to keep buffered ahead of the playhead. Lower = closer to live but
-        more sensitive to network jitter. The player holds this target automatically.
-      </p>
-    </section>
-
-    <!-- A/B comparison -->
-    <section class="mt-4 rounded-xl border border-line bg-surface">
-      <button id="compareToggle" class="flex w-full items-center justify-between px-6 py-4 text-left">
-        <span class="font-mono text-[11px] uppercase tracking-widest text-zinc-300">Compare against a standard player</span>
-        <svg id="compareChevron" class="h-4 w-4 text-zinc-500 transition-transform" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
-      </button>
-      <div id="comparePanel" class="hidden border-t border-line px-6 py-5">
-        <p class="font-mono text-[11px] leading-relaxed text-zinc-500">
-          Runs a normal <code class="text-zinc-400">&lt;audio src&gt;</code> player (muted) on the
-          same stream so you can watch the gap live. This is what listeners hear today.
-        </p>
-
-        <!-- MSE bar -->
-        <div class="mt-5">
-          <div class="flex items-center justify-between font-mono text-xs">
-            <span class="text-dusk">Evenings low-latency (MSE)</span>
-            <span id="cMseVal" class="tabular-nums text-zinc-300">—</span>
-          </div>
-          <div class="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-raised">
-            <div id="cMseBar" class="bar-fill h-full rounded-full bg-dusk" style="width:0%"></div>
-          </div>
-        </div>
-
-        <!-- Native bar -->
-        <div class="mt-4">
-          <div class="flex items-center justify-between font-mono text-xs">
-            <span class="text-zinc-400">Standard browser player</span>
-            <span id="cNativeVal" class="tabular-nums text-zinc-300">—</span>
-          </div>
-          <div class="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-raised">
-            <div id="cNativeBar" class="bar-fill h-full rounded-full bg-zinc-500" style="width:0%"></div>
-          </div>
-        </div>
-
-        <div class="mt-4 flex items-center gap-3">
-          <button id="unmuteNative" class="rounded border border-line px-3 py-1.5 font-mono text-[11px] uppercase tracking-widest text-zinc-400 hover:border-zinc-600 hover:text-zinc-200">Unmute standard player</button>
-          <span class="font-mono text-[10px] text-zinc-600">(hear the delay as an echo)</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- How it works -->
-    <section class="mt-8">
-      <h2 class="font-mono text-[11px] uppercase tracking-[0.25em] text-zinc-500">How it works</h2>
-      <div class="mt-3 grid gap-3 sm:grid-cols-2">
-        <div class="rounded-lg border border-line bg-surface p-4">
-          <div class="font-mono text-xs font-semibold text-dusk">01 · App owns the buffer</div>
-          <p class="mt-1.5 text-sm leading-relaxed text-zinc-400">A normal <code class="font-mono text-xs text-zinc-300">&lt;audio&gt;</code> lets the browser hold 1–3s. This <code class="font-mono text-xs text-zinc-300">fetch()</code>-streams the MP3 into a MediaSource buffer the app controls.</p>
-        </div>
-        <div class="rounded-lg border border-line bg-surface p-4">
-          <div class="font-mono text-xs font-semibold text-dusk">02 · Start at the live edge</div>
-          <p class="mt-1.5 text-sm leading-relaxed text-zinc-400">Playback begins at <code class="font-mono text-xs text-zinc-300">edge − target</code>, skipping the server's joiner burst instead of queueing behind it.</p>
-        </div>
-        <div class="rounded-lg border border-line bg-surface p-4">
-          <div class="font-mono text-xs font-semibold text-dusk">03 · Hold the target</div>
-          <p class="mt-1.5 text-sm leading-relaxed text-zinc-400">Drift is reeled in with an inaudible 1.05× nudge; big gaps trigger a reseek; old audio is trimmed so memory stays flat.</p>
-        </div>
-        <div class="rounded-lg border border-line bg-surface p-4">
-          <div class="font-mono text-xs font-semibold text-dusk">04 · Safe by default</div>
-          <p class="mt-1.5 text-sm leading-relaxed text-zinc-400">Reconnects with backoff, and falls back to a normal <code class="font-mono text-xs text-zinc-300">&lt;audio&gt;</code> where MSE isn't available (older iOS). No server changes.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Footer -->
-    <footer class="mt-10 border-t border-line pt-5">
-      <p class="font-mono text-[11px] leading-relaxed text-zinc-600">
-        Client-side demo · streams the public <code class="text-zinc-500">/s/&lt;channel&gt;</code> endpoint, no server changes ·
-        <a href="https://github.com/eveningsco/demo-mse-player" class="text-zinc-400 underline decoration-line underline-offset-4 hover:text-dusk">source on GitHub</a>
-      </p>
-      <p class="mt-2 font-mono text-[10px] text-zinc-700">
-        Override via URL: <code>?station=&lt;id&gt;</code> · <code>?target=0.4</code> · <code>?host=https://…</code> · <code>?name=…</code>
-      </p>
-    </footer>
-
-    <!-- audio elements -->
-    <audio id="mseAudio" class="hidden"></audio>
-    <audio id="nativeAudio" class="hidden" muted></audio>
-  </div>
-  </div>
+  <audio id="audio" class="dn"></audio>
 
   <script type="module">
     import { LowLatencyMp3Player } from "./player.js";
 
-    // --- Config (defaults target the Garage station; override via URL params) ---
+    // Small fixed safety margin: playback runs as close to live as the
+    // connection allows without stalling on ordinary network jitter.
+    const CUSHION = 0.3;
+
     const DEFAULTS = {
       host: "https://media.evenings.co",
-      station: "Kwekx1JG0",     // The Garage
+      station: "Kwekx1JG0", // The Garage
       name: "The Garage",
-      target: 0.5,
     };
-    const SERVER_LATENCY = 0.27; // approx broadcaster→server, post-#90 (for the "total" estimate)
 
     const params = new URLSearchParams(location.search);
     const cfg = {
       host: (params.get("host") || DEFAULTS.host).replace(/\/$/, ""),
       station: params.get("station") || params.get("channel") || DEFAULTS.station,
       name: params.get("name") || DEFAULTS.name,
-      target: Number(params.get("target") || DEFAULTS.target),
     };
     const streamUrl = `${cfg.host}/s/${encodeURIComponent(cfg.station)}`;
     const statusUrl = `${cfg.host}/api/streams/${encodeURIComponent(cfg.station)}`;
 
     const $ = (id) => document.getElementById(id);
     $("stationName").textContent = cfg.name;
-    $("channelId").textContent = cfg.station;
-    $("target").value = cfg.target;
-    $("targetVal").textContent = `${cfg.target}s`;
+    document.title = cfg.name;
 
-    // --- Live station status ---------------------------------------------------
-    const setStatus = (dot, text, cls) => {
-      $("statusDot").className = `h-2 w-2 rounded-full ${dot}`;
-      $("statusText").textContent = text;
-      $("statusText").className = `font-mono text-[11px] uppercase tracking-widest ${cls}`;
-    };
     async function pollStatus() {
       try {
-        const r = await fetch(statusUrl, { cache: "no-store" });
-        const s = await r.json();
-        if (s.online) {
-          const l = s.listeners ?? 0;
-          setStatus("bg-live pulse-dot", `On air · ${l} listener${l === 1 ? "" : "s"}`, "text-live");
-        } else {
-          setStatus("bg-zinc-600", "Off air", "text-zinc-500");
-        }
+        const s = await (await fetch(statusUrl, { cache: "no-store" })).json();
+        $("status").textContent = s.online ? "on air" : "off air";
       } catch {
-        setStatus("bg-danger", "Status unavailable", "text-danger");
+        $("status").textContent = "status unavailable";
       }
     }
     pollStatus();
     setInterval(pollStatus, 5000);
 
-    // --- MSE player ------------------------------------------------------------
-    const mseAudio = $("mseAudio");
-    const nativeAudio = $("nativeAudio");
+    const audio = $("audio");
     let player = null;
-    let nativeTimer = null;
-    let playing = false;
 
-    const fmtBytes = (b) => (b > 1 << 20 ? `${(b / (1 << 20)).toFixed(1)} MB` : `${(b / 1024).toFixed(0)} KB`);
-
-    function renderStats(s) {
-      $("depth").textContent = s.depth.toFixed(2);
-      $("totalLatency").textContent = `≈ ${(s.depth + SERVER_LATENCY).toFixed(2)}s total (incl. ~${SERVER_LATENCY}s server)`;
-      $("mMode").textContent = s.mode === "mse" ? "MSE" : "native";
-      $("mRate").textContent = `${s.playbackRate.toFixed(2)}×`;
-      $("mBytes").textContent = fmtBytes(s.bytesReceived);
-      $("mReconn").textContent = s.reconnects;
-      // comparison bar (0–2s scale)
-      $("cMseVal").textContent = `${s.depth.toFixed(2)}s`;
-      $("cMseBar").style.width = `${Math.min(100, (s.depth / 2) * 100)}%`;
-    }
-
-    function setPlayingUI(on) {
-      playing = on;
-      $("iconPlay").classList.toggle("hidden", on);
-      $("iconStop").classList.toggle("hidden", !on);
-      $("listenLabel").textContent = on ? "Stop" : "Listen live";
-    }
-
-    async function start() {
-      setPlayingUI(true);
-      mseAudio.volume = Number($("volume").value);
-      player = new LowLatencyMp3Player(mseAudio, streamUrl, {
-        targetLatency: Number($("target").value),
-        onStats: renderStats,
+    $("btn").addEventListener("click", () => {
+      if (player) {
+        player.stop();
+        player = null;
+        $("btn").textContent = "Listen";
+        $("latency").innerHTML = "&nbsp;";
+        return;
+      }
+      player = new LowLatencyMp3Player(audio, streamUrl, {
+        targetLatency: CUSHION,
+        onStats: (s) => {
+          $("latency").textContent =
+            s.state === "playing" ? `${s.depth.toFixed(2)}s behind live` : s.state;
+        },
       });
-      await player.start();
-      if (!$("comparePanel").classList.contains("hidden")) startNative();
-    }
-
-    function stop() {
-      setPlayingUI(false);
-      player?.stop();
-      player = null;
-      stopNative();
-      $("depth").textContent = "—";
-      $("totalLatency").innerHTML = "&nbsp;";
-    }
-
-    $("listenBtn").addEventListener("click", () => (playing ? stop() : start()));
-
-    $("volume").addEventListener("input", (e) => { mseAudio.volume = Number(e.target.value); });
-
-    $("target").addEventListener("input", (e) => {
-      $("targetVal").textContent = `${e.target.value}s`;
-      player?.setTargetLatency(Number(e.target.value));
+      player.start();
+      $("btn").textContent = "Stop";
     });
-
-    // --- Native comparison player ---------------------------------------------
-    function startNative() {
-      if (nativeTimer) return;
-      nativeAudio.src = streamUrl;
-      nativeAudio.play().catch(() => {});
-      nativeTimer = setInterval(() => {
-        if (nativeAudio.paused) nativeAudio.play().catch(() => {});
-        const end = nativeAudio.buffered.length ? nativeAudio.buffered.end(nativeAudio.buffered.length - 1) : 0;
-        const depth = Math.max(0, end - nativeAudio.currentTime);
-        $("cNativeVal").textContent = `${depth.toFixed(2)}s`;
-        $("cNativeBar").style.width = `${Math.min(100, (depth / 2) * 100)}%`;
-      }, 250);
-    }
-    function stopNative() {
-      clearInterval(nativeTimer);
-      nativeTimer = null;
-      nativeAudio.pause();
-      nativeAudio.removeAttribute("src");
-      nativeAudio.load();
-      $("cNativeVal").textContent = "—";
-      $("cNativeBar").style.width = "0%";
-    }
-
-    $("compareToggle").addEventListener("click", () => {
-      const panel = $("comparePanel");
-      const open = panel.classList.toggle("hidden");
-      $("compareChevron").style.transform = open ? "" : "rotate(180deg)";
-      if (!open && playing) startNative();
-      else stopNative();
-    });
-
-    $("unmuteNative").addEventListener("click", (e) => {
-      nativeAudio.muted = !nativeAudio.muted;
-      e.target.textContent = nativeAudio.muted ? "Unmute standard player" : "Mute standard player";
-    });
-
-    // Optional autostart via ?autostart=1 (subject to browser autoplay policy)
-    if (params.get("autostart")) start();
   </script>
 </body>
 </html>

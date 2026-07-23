@@ -1,14 +1,14 @@
-# Evenings · Low-Latency Streaming Demo
+# Evenings low-latency player
 
-A tiny, client-only web app that plays an [Evenings](https://evenings.fm) live
-radio stream with **noticeably lower latency** than a normal browser audio
-player — with **zero changes to the media server**.
+A tiny, client-only web page that plays an [Evenings](https://evenings.fm) live
+radio stream **noticeably closer to live** than a normal browser audio player —
+with **zero changes to the media server**.
 
 It streams the public `/s/<channel>` MP3 endpoint into a MediaSource buffer that
 the *app* controls, instead of letting the browser hold its usual 1–3 seconds.
-Open it, press **Listen live**, and watch the "latency behind live" readout.
+The page shows one thing while playing: how many seconds behind live you are.
 
-**▶︎ Live demo:** https://eveningsco.github.io/demo-mse-player/
+**▶︎ Live:** https://eveningsco.github.io/demo-mse-player/
 
 > Defaults to **The Garage** station. Point it at any Evenings station with a URL
 > parameter — see [Point it at your station](#point-it-at-your-station).
@@ -23,25 +23,25 @@ When you play a live stream with a normal `<audio src="…">` element, the
 far behind the live moment.
 
 For talk radio, live shows, call-ins, and anything interactive, those seconds
-matter. This demo shows how to reclaim them **entirely on the client** — no new
+matter. This page shows how to reclaim them **entirely on the client** — no new
 infrastructure, no protocol change, no re-encoding.
 
-| | Standard `<audio>` player | This low-latency player |
+| | Standard `<audio>` player | This player |
 |---|---|---|
 | Who controls the buffer | The browser | **Your app** |
-| Typical cushion | ~1–3 s, oscillating | **~0.5 s, held on target** |
+| Typical distance from live | ~1–3 s, oscillating | **a few hundred ms, held steady** |
 | Server changes required | — | **None** |
 | Fallback | — | Reverts to standard `<audio>` automatically |
 
-Toggle **Compare against a standard player** in the demo to see both running on
-the same stream, side by side, with live buffer-depth bars.
+The player keeps only a small fixed safety margin (~0.3 s) so ordinary network
+jitter doesn't cause stalls — effectively as live as the connection allows.
 
 ---
 
 ## Point it at your station
 
-The app reads everything from URL parameters, so you can demo any station
-without touching the code:
+Everything is set from URL parameters, so you can play any station without
+touching the code:
 
 ```
 https://eveningsco.github.io/demo-mse-player/?station=<channelId>&name=<label>
@@ -50,33 +50,17 @@ https://eveningsco.github.io/demo-mse-player/?station=<channelId>&name=<label>
 | Parameter | What it does | Default |
 |---|---|---|
 | `station` | The channel ID to play (the value in `/s/<channelId>`) | `Kwekx1JG0` (The Garage) |
-| `name` | Display name shown in the header | `The Garage` |
-| `target` | Target client cushion, in seconds (0.2–2.0) | `0.5` |
+| `name` | Display name shown on the page | `The Garage` |
 | `host` | Media server base URL | `https://media.evenings.co` |
-| `autostart` | Start playback on load (subject to browser autoplay rules) | off |
 
-**Example** — a station called "Sunset FM" with an aggressive 0.4 s target:
+**Example** — a station called "Sunset FM":
 
 ```
-https://eveningsco.github.io/demo-mse-player/?station=AbCdEf123&name=Sunset%20FM&target=0.4
+https://eveningsco.github.io/demo-mse-player/?station=AbCdEf123&name=Sunset%20FM
 ```
 
 > **Where do I find the channel ID?** It's the hashid at the end of a station's
 > stream URL — the `<channelId>` in `https://media.evenings.co/s/<channelId>`.
-
----
-
-## What the readouts mean
-
-- **Latency behind live** — how far your playhead sits behind the newest audio
-  received. This is the number the player actively holds near your target.
-- **≈ total** — that cushion plus an estimate of the server's own latency
-  (~0.27 s in production), i.e. roughly broadcaster → your ear.
-- **Mode** — `MSE` (low-latency path) or `native` (automatic fallback).
-- **Rate** — current playback rate. It briefly reads `1.05×` (inaudible) while
-  the player reels in drift, then settles back to `1.00×`.
-- **Received / Reconnects** — bytes pulled and how many times the stream
-  auto-recovered.
 
 ---
 
@@ -87,10 +71,10 @@ The whole player is one dependency-free class in [`player.js`](./player.js).
 1. **The app owns the buffer.** Instead of `<audio src=url>`, it `fetch()`-streams
    the MP3 and appends the bytes into a `MediaSource` `SourceBuffer`. Now *you*
    decide the cushion, not the browser.
-2. **Start at the live edge.** Playback begins at `bufferedEdge − target`,
-   skipping the server's joiner burst rather than queueing behind it. This is the
-   step that deletes the browser's multi-second startup hoard.
-3. **Hold the target.** If drift creeps up, the player nudges `playbackRate` to
+2. **Start at the live edge.** Playback begins right behind the newest audio
+   received, skipping the server's joiner burst rather than queueing behind it.
+   This is the step that deletes the browser's multi-second startup hoard.
+3. **Hold position.** If drift creeps up, the player nudges `playbackRate` to
    `1.05×` (inaudible) to gently catch up; after a big gap (tab sleep, long
    stall) it hard-reseeks to the edge.
 4. **Stay flat and resilient.** Played audio is trimmed so memory stays flat on
@@ -110,12 +94,11 @@ import { LowLatencyMp3Player } from "./player.js";
 
 const audio = document.querySelector("audio");
 const player = new LowLatencyMp3Player(audio, "https://media.evenings.co/s/<channel>", {
-  targetLatency: 0.5,
+  targetLatency: 0.3, // seconds behind live to hold
   onStats: (s) => console.log(`${s.depth.toFixed(2)}s behind · ${s.mode}`),
 });
 
 await player.start(); // call from a user gesture so audio can play with sound
-// player.setTargetLatency(0.4);
 // player.stop();
 ```
 
@@ -181,19 +164,20 @@ the site on every push to `main`.
 ## Files
 
 ```
-index.html   The demo UI (Tailwind via CDN, no build step)
+index.html   The page (Tachyons CSS via CDN, no build step)
 player.js    LowLatencyMp3Player — the reusable, dependency-free player class
 .github/     GitHub Pages deploy workflow
 ```
 
 ---
 
-## Notes & caveats
+## Notes
 
-- **Demo, not a drop-in production player.** Tailwind is loaded from a CDN for
-  zero build tooling; a production build would bundle it. The `player.js` class,
-  however, is production-shaped and meant to be ported directly.
-- **Latency vs. resilience is a dial.** A smaller `target` gets closer to live
-  but is more sensitive to network jitter. `0.4–0.6 s` is a good starting range.
+- **Demo, not a drop-in production player.** The page is intentionally minimal;
+  the `player.js` class is the part meant to be ported directly into a real
+  player, with the native path kept as fallback.
+- **Latency vs. resilience is a dial.** The page holds a small fixed margin
+  (~0.3 s). If a listener's connection is rough, a slightly larger
+  `targetLatency` trades a little latency for fewer stalls.
 - **Autoplay.** Browsers require a user gesture to start audio with sound, which
-  is why you press **Listen live**. The live status indicator works without one.
+  is why you press **Listen**. The on-air status works without one.
