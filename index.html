@@ -23,8 +23,9 @@
   <script type="module">
     import { LowLatencyMp3Player } from "./player.js";
 
-    // Small fixed safety margin: playback runs as close to live as the
-    // connection allows without stalling on ordinary network jitter.
+    // Starting cushion. The player learns the smallest buffer this
+    // connection can sustain and stays as close to live as it can
+    // without stuttering.
     const CUSHION = 0.3;
 
     const DEFAULTS = {

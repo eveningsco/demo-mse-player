@@ -33,8 +33,10 @@ infrastructure, no protocol change, no re-encoding.
 | Server changes required | — | **None** |
 | Fallback | — | Reverts to standard `<audio>` automatically |
 
-The player keeps only a small fixed safety margin (~0.3 s) so ordinary network
-jitter doesn't cause stalls — effectively as live as the connection allows.
+The player starts from a 0.3 s cushion and learns the smallest one the
+connection can sustain — it measures how the stream actually arrives and grows
+the buffer only as much as needed to avoid stuttering. Effectively: as live as
+the network allows.
 
 ---
 
@@ -77,10 +79,13 @@ The whole player is one dependency-free class in [`player.js`](./player.js).
 3. **Hold position.** If drift creeps up, the player nudges `playbackRate` to
    `1.05×` (inaudible) to gently catch up; after a big gap (tab sleep, long
    stall) it hard-reseeks to the edge.
-4. **Stay flat and resilient.** Played audio is trimmed so memory stays flat on
+4. **Adapt to the connection.** It measures the stream's delivery cadence
+   before playback starts, and grows the cushion if playback ever starves —
+   staying as close to live as the network allows without stuttering.
+5. **Stay flat and resilient.** Played audio is trimmed so memory stays flat on
    long listens, and the network read reconnects with backoff if the stream
    drops.
-5. **Degrade gracefully.** Where MediaSource (or MP3-in-MSE) isn't available, it
+6. **Degrade gracefully.** Where MediaSource (or MP3-in-MSE) isn't available, it
    falls back to a plain `<audio src>` — exactly today's behavior. iOS 17.1+ is
    supported via `ManagedMediaSource`.
 
@@ -94,7 +99,8 @@ import { LowLatencyMp3Player } from "./player.js";
 
 const audio = document.querySelector("audio");
 const player = new LowLatencyMp3Player(audio, "https://media.evenings.co/s/<channel>", {
-  targetLatency: 0.3, // seconds behind live to hold
+  targetLatency: 0.3, // starting cushion; grows only if the connection needs it
+  maxLatency: 2,      // ceiling for the adaptive cushion
   onStats: (s) => console.log(`${s.depth.toFixed(2)}s behind · ${s.mode}`),
 });
 
@@ -176,8 +182,8 @@ player.js    LowLatencyMp3Player — the reusable, dependency-free player class
 - **Demo, not a drop-in production player.** The page is intentionally minimal;
   the `player.js` class is the part meant to be ported directly into a real
   player, with the native path kept as fallback.
-- **Latency vs. resilience is a dial.** The page holds a small fixed margin
-  (~0.3 s). If a listener's connection is rough, a slightly larger
-  `targetLatency` trades a little latency for fewer stalls.
+- **Latency vs. resilience is automatic.** The player starts at a 0.3 s cushion
+  and only grows it if the connection actually needs more — so a smooth path
+  plays near-instant while a rough one trades a little latency for zero stalls.
 - **Autoplay.** Browsers require a user gesture to start audio with sound, which
   is why you press **Listen**. The on-air status works without one.

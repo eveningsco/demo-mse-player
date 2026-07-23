@@ -17,6 +17,10 @@
  *
  *   - starts playback at `(live edge − targetLatency)`, skipping the server's
  *     joiner burst instead of queueing behind it
+ *   - learns the smallest cushion the connection can sustain: it measures the
+ *     delivery cadence before playback starts and grows the target if playback
+ *     ever starves, so it sits as close to live as the network allows without
+ *     stuttering (capped at `maxLatency`)
  *   - nudges `playbackRate` to 1.05 (inaudible) to reel in drift toward target
  *   - hard-reseeks after a big gap (tab sleep, long stall)
  *   - trims played audio so memory stays flat on long listens
@@ -40,7 +44,9 @@ export class LowLatencyMp3Player {
    * @param {HTMLAudioElement} audioEl - the <audio> element to drive
    * @param {string} url - the stream URL, e.g. https://media.evenings.co/s/<channel>
    * @param {object} [options]
-   * @param {number} [options.targetLatency=0.5] - client-side cushion, in seconds
+   * @param {number} [options.targetLatency=0.5] - starting cushion, in seconds;
+   *   grows automatically if the connection can't sustain it
+   * @param {number} [options.maxLatency=2] - ceiling for the adaptive cushion
    * @param {(stats: object) => void} [options.onStats] - called ~4x/sec with live stats
    * @param {(state: string) => void} [options.onStateChange] - called on state transitions
    */
@@ -48,6 +54,7 @@ export class LowLatencyMp3Player {
     this.audio = audioEl;
     this.url = url;
     this.targetLatency = options.targetLatency ?? 0.5;
+    this.maxLatency = options.maxLatency ?? 2;
     this.onStats = options.onStats ?? (() => {});
     this.onStateChange = options.onStateChange ?? (() => {});
 
@@ -97,6 +104,9 @@ export class LowLatencyMp3Player {
     // "sequence" mode appends chunks back-to-back on the media timeline.
     this.sourceBuffer.mode = "sequence";
 
+    // Starving mid-play means the cushion was too small for this connection.
+    this.audio.addEventListener("waiting", this.#onWaiting);
+
     this.#startStatsLoop();
     this.#pump();
   }
@@ -104,6 +114,7 @@ export class LowLatencyMp3Player {
   /** Stop playback, cancel the network request, and release the element. */
   stop() {
     this.#setState("stopped");
+    this.audio.removeEventListener("waiting", this.#onWaiting);
     this.abort?.abort();
     clearInterval(this.statsTimer);
     this.audio.pause();
@@ -118,6 +129,18 @@ export class LowLatencyMp3Player {
 
   // --- internals -----------------------------------------------------------
 
+  #lastBump = 0;
+
+  // Playback caught up to the buffered edge and stalled: grow the cushion.
+  // Debounced so one rough patch doesn't ratchet the target to the ceiling.
+  #onWaiting = () => {
+    if (!this.playbackStarted || this.state !== "playing") return;
+    const now = performance.now();
+    if (now - this.#lastBump < 3000) return;
+    this.#lastBump = now;
+    this.targetLatency = Math.min(this.maxLatency, this.targetLatency + 0.3);
+  };
+
   // Read the stream forever, reconnecting with backoff on any failure/EOF.
   async #pump() {
     const backoff = [500, 1000, 2000, 5000];
@@ -130,9 +153,21 @@ export class LowLatencyMp3Player {
         this.#setState(this.playbackStarted ? "playing" : "connecting");
 
         const reader = res.body.getReader();
+        let lastChunkAt = 0;
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
+          // Learn the delivery cadence before playback starts: some paths
+          // flush audio in clumps (e.g. once a second), and the cushion must
+          // outlast the largest gap or playback will stutter.
+          const now = performance.now();
+          if (!this.playbackStarted && lastChunkAt) {
+            const need = (now - lastChunkAt) / 1000 + 0.3;
+            if (need > this.targetLatency) {
+              this.targetLatency = Math.min(this.maxLatency, need);
+            }
+          }
+          lastChunkAt = now;
           this.bytesReceived += value.length;
           this.#append(value);
           this.#control();
