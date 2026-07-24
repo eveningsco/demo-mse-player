@@ -51,7 +51,7 @@ https://eveningsco.github.io/demo-mse-player/?station=<channelId>&name=<label>
 
 | Parameter | What it does | Default |
 |---|---|---|
-| `station` | The channel ID to play (the value in `/s/<channelId>`) | `Kwekx1JG0` (The Garage) |
+| `station` | The channel ID to play (the value in `/s/<channelId>`) | `z62jW15qW` (The Garage) |
 | `name` | Display name shown on the page | `The Garage` |
 | `host` | Media server base URL | `https://media.evenings.co` |
 
@@ -170,7 +170,7 @@ the site on every push to `main`.
 ## Files
 
 ```
-index.html   The page (Tachyons CSS via CDN, no build step)
+index.html   The page — plain CSS, no dependencies, no build step
 player.js    LowLatencyMp3Player — the reusable, dependency-free player class
 .github/     GitHub Pages deploy workflow
 ```
