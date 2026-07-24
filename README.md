@@ -10,8 +10,8 @@ The page shows one thing while playing: how many seconds behind live you are.
 
 **▶︎ Live:** https://eveningsco.github.io/demo-mse-player/
 
-> Defaults to **The Garage** station. Point it at any Evenings station with a URL
-> parameter — see [Point it at your station](#point-it-at-your-station).
+> Defaults to the **bageled-nyc** station. Point it at any Evenings station with
+> a URL parameter — see [Point it at your station](#point-it-at-your-station).
 
 ---
 
@@ -42,27 +42,51 @@ the network allows.
 
 ## Point it at your station
 
-Everything is set from URL parameters, so you can play any station without
-touching the code:
+Pass a station slug and the page looks up everything else itself — no code
+changes, nothing to hardcode:
 
 ```
-https://eveningsco.github.io/demo-mse-player/?station=<channelId>&name=<label>
+https://eveningsco.github.io/demo-mse-player/?station=<slug>
 ```
 
 | Parameter | What it does | Default |
 |---|---|---|
-| `station` | The channel ID to play (the value in `/s/<channelId>`) | `z62jW15qW` (The Garage) |
-| `name` | Display name shown on the page | `The Garage` |
-| `host` | Media server base URL | `https://media.evenings.co` |
+| `station` | Station **slug** — the name in its `evenings.fm/<slug>` URL | `bageled-nyc` |
+| `name` | Override the displayed name (normally taken from the API) | — |
+| `api` | Evenings API base URL | `https://api.evenings.co` |
 
-**Example** — a station called "Sunset FM":
+**Example** — the Garage Radio station:
 
 ```
-https://eveningsco.github.io/demo-mse-player/?station=AbCdEf123&name=Sunset%20FM
+https://eveningsco.github.io/demo-mse-player/?station=garage
 ```
 
-> **Where do I find the channel ID?** It's the hashid at the end of a station's
-> stream URL — the `<channelId>` in `https://media.evenings.co/s/<channelId>`.
+### Where the station details come from
+
+One public, unauthenticated, CORS-enabled endpoint supplies the name, the
+channel's stream URL, and live status:
+
+```
+GET https://api.evenings.co/v1/streams/<slug>/public
+```
+
+```json
+{
+  "id": "Kwekx1JG0",
+  "name": "Car radio w/ sneeks",
+  "host": "Garage Radio",
+  "streamUrl": "https://media.evenings.co/s/Kwekx1JG0",
+  "online": false,
+  "listeners": 0
+}
+```
+
+The page shows `host` (the station) as the heading, falling back to `name` (the
+current show) when a station has no host set, and streams whatever `streamUrl`
+points at. It re-polls every 5 seconds to track on-air status and listeners.
+
+> Note this endpoint is keyed by **slug**, not channel ID — passing a channel ID
+> like `z62jW15qW` returns 404.
 
 ---
 

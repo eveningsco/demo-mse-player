@@ -97,7 +97,7 @@
     </div>
 
     <div class="card">
-      <h1 id="stationName" class="card__station">The Garage</h1>
+      <h1 id="stationName" class="card__station">&nbsp;</h1>
       <div id="channelId" class="card__channel">&nbsp;</div>
 
       <button id="btn" class="card__button" disabled>Listen</button>
@@ -126,39 +126,46 @@
     const CUSHION = 0.3;
 
     const DEFAULTS = {
-      host: "https://media.evenings.co",
-      station: "z62jW15qW",
-      name: "The Garage",
+      api: "https://api.evenings.co",
+      station: "bageled-nyc",
     };
 
     const params = new URLSearchParams(location.search);
     const cfg = {
-      host: (params.get("host") || DEFAULTS.host).replace(/\/$/, ""),
-      station: params.get("station") || params.get("channel") || DEFAULTS.station,
-      name: params.get("name") || DEFAULTS.name,
+      api: (params.get("api") || DEFAULTS.api).replace(/\/$/, ""),
+      station: params.get("station") || DEFAULTS.station,
+      name: params.get("name"),
     };
-    const streamUrl = `${cfg.host}/s/${encodeURIComponent(cfg.station)}`;
-    const statusUrl = `${cfg.host}/api/streams/${encodeURIComponent(cfg.station)}`;
+    // Public, no-auth, CORS-enabled: returns the station name, the channel's
+    // stream URL, and live status. Keyed by slug — a channel ID returns 404.
+    const infoUrl = `${cfg.api}/v1/streams/${encodeURIComponent(cfg.station)}/public`;
 
     const $ = (id) => document.getElementById(id);
-    $("stationName").textContent = cfg.name;
-    $("channelId").textContent = cfg.station;
-    document.title = cfg.name;
-
     let player = null;
+    let streamUrl = null;
+
+    $("stationName").textContent = cfg.name || cfg.station;
+    document.title = cfg.name || cfg.station;
 
     async function pollStatus() {
       try {
-        const s = await (await fetch(statusUrl, { cache: "no-store" })).json();
+        const s = await (await fetch(infoUrl, { cache: "no-store" })).json();
+        // `host` is the station, `name` the current show; either may be unset.
+        const label = cfg.name || s.host || s.name || cfg.station;
+        $("stationName").textContent = label;
+        document.title = label;
+        $("channelId").textContent = s.id ?? cfg.station;
+        streamUrl = s.streamUrl;
+
         $("statusLabel").textContent = s.online ? "Live" : "Offline";
         $("statusLabel").className = s.online ? "header__live" : "header__offline";
         $("listeners").textContent = s.online ? (s.listeners ?? 0) : "—";
         // Only block the button when the station is definitively off air.
-        $("btn").disabled = !s.online && !player;
+        $("btn").disabled = (!s.online || !streamUrl) && !player;
       } catch {
         $("statusLabel").textContent = "Status unavailable";
         $("statusLabel").className = "header__offline";
-        $("btn").disabled = false;
+        $("btn").disabled = !streamUrl && !player;
       }
     }
     pollStatus();
@@ -172,6 +179,7 @@
         $("latency").innerHTML = "&mdash;";
         return;
       }
+      if (!streamUrl) return;
       player = new LowLatencyMp3Player($("audio"), streamUrl, {
         targetLatency: CUSHION,
         onStats: (s) => {
