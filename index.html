@@ -4,112 +4,191 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Evenings</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
+    /* shadcn/ui dark theme tokens */
+    :root {
+      --background: 240 10% 3.9%;
+      --foreground: 0 0% 98%;
+      --card: 240 10% 3.9%;
+      --muted: 240 3.7% 15.9%;
+      --muted-foreground: 240 5% 64.9%;
+      --primary: 0 0% 98%;
+      --primary-foreground: 240 5.9% 10%;
+      --border: 240 3.7% 15.9%;
+      --ring: 240 4.9% 83.9%;
+      --live: 0 84% 60%;
+      --radius: 0.75rem;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
     html, body {
-      padding: 0;
       margin: 0;
-      font-family: "Helvetica Neue", Arial, -apple-system, BlinkMacSystemFont,
-        "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", sans-serif;
-      background: #f0f0f0;
-      color: #111;
+      padding: 0;
+      background: #000;
+      color: hsl(var(--foreground));
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
 
-    body {
-      padding: 0 16px;
-    }
+    body { padding: 72px 16px; }
 
-    .container {
-      max-width: 370px;
-      margin: 80px auto;
-    }
-
-    .header {
-      margin-bottom: 20px;
-      font-size: 24px;
-      text-transform: uppercase;
-    }
-
-    .header__live { color: #ff0000; }
-    .header__offline { color: #7a7a7a; }
+    .wrap { max-width: 400px; margin: 0 auto; }
 
     .card {
-      background: #fff;
-      border: 1px solid #e2e2e2;
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
       padding: 20px;
     }
 
-    .card__station {
-      font-size: 18px;
-      font-weight: bold;
+    .card__head { display: flex; gap: 14px; align-items: center; }
+
+    .art {
+      flex: none;
+      width: 64px;
+      height: 64px;
+      object-fit: cover;
+      border-radius: calc(var(--radius) - 2px);
+      background: hsl(var(--muted));
+    }
+
+    .ident { min-width: 0; }
+
+    .title {
       margin: 0;
-    }
-
-    .card__channel {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
-      color: #7a7a7a;
-      margin-top: 3px;
-    }
-
-    .card__button {
-      font: inherit;
-      font-size: 13px;
-      letter-spacing: 0.08em;
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: 0.02em;
       text-transform: uppercase;
-      background: #111;
-      color: #fff;
-      border: 1px solid #111;
-      padding: 9px 22px;
-      margin-top: 18px;
-      cursor: pointer;
     }
 
-    .card__button:hover:enabled { background: #333; border-color: #333; }
-    .card__button:disabled { background: #fff; color: #a5a5a5; border-color: #ddd; cursor: default; }
-
-    .card__meta {
-      display: flex;
-      gap: 28px;
-      margin-top: 20px;
-      padding-top: 16px;
-      border-top: 1px solid #eee;
-    }
-
-    .card__label {
-      font-size: 11px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: #7a7a7a;
-    }
-
-    .card__value {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 15px;
-      color: #111;
+    .show {
       margin-top: 4px;
+      font-size: 13px;
+      color: hsl(var(--muted-foreground));
+    }
+
+    .status { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+
+    .status__dot {
+      flex: none;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: hsl(var(--muted-foreground));
+    }
+
+    .status__label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: hsl(var(--muted-foreground));
+    }
+
+    .status--live .status__dot { background: hsl(var(--live)); }
+    .status--live .status__label { color: hsl(var(--foreground)); }
+
+    .description {
+      margin: 16px 0 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: hsl(var(--muted-foreground));
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 40px;
+      margin-top: 18px;
+      border: 0;
+      border-radius: calc(var(--radius) - 4px);
+      background: hsl(var(--primary));
+      color: hsl(var(--primary-foreground));
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:hover:enabled { background: hsl(0 0% 90%); }
+
+    /* Off air reads better as shadcn's muted "secondary" than a dimmed primary. */
+    .btn:disabled {
+      background: hsl(var(--muted));
+      color: hsl(var(--muted-foreground));
+      cursor: not-allowed;
+    }
+    .btn:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid hsl(var(--border));
+    }
+
+    .meta__label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: hsl(var(--muted-foreground));
+    }
+
+    .meta__value {
+      margin-top: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+      color: hsl(var(--foreground));
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <div id="statusLabel" class="header__offline">Offline</div>
-    </div>
-
+  <div class="wrap">
     <div class="card">
-      <h1 id="stationName" class="card__station">&nbsp;</h1>
-      <div id="channelId" class="card__channel">&nbsp;</div>
+      <div class="card__head">
+        <img id="art" class="art" alt="" hidden />
+        <div class="ident">
+          <h1 id="stationName" class="title">&nbsp;</h1>
+          <div id="showName" class="show" hidden></div>
+          <div id="status" class="status">
+            <span class="status__dot"></span>
+            <span id="statusLabel" class="status__label">Checking</span>
+          </div>
+        </div>
+      </div>
 
-      <button id="btn" class="card__button" disabled>Listen</button>
+      <p id="description" class="description" hidden></p>
 
-      <div class="card__meta">
+      <button id="btn" class="btn" disabled>Listen</button>
+
+      <div class="meta">
         <div>
-          <div class="card__label">Behind live</div>
-          <div id="latency" class="card__value">&mdash;</div>
+          <div class="meta__label">Behind live</div>
+          <div id="latency" class="meta__value">&mdash;</div>
         </div>
         <div>
-          <div class="card__label">Listeners</div>
-          <div id="listeners" class="card__value">&mdash;</div>
+          <div class="meta__label">Listeners</div>
+          <div id="listeners" class="meta__value">&mdash;</div>
+        </div>
+        <div>
+          <div class="meta__label">Channel</div>
+          <div id="channelId" class="meta__value">&mdash;</div>
         </div>
       </div>
     </div>
@@ -147,24 +226,49 @@
     $("stationName").textContent = cfg.name || cfg.station;
     document.title = cfg.name || cfg.station;
 
+    // Writes only on change, so re-polling doesn't churn the DOM.
+    const setText = (el, value) => {
+      if (el.textContent !== value) el.textContent = value;
+    };
+    const setOptional = (id, value) => {
+      const el = $(id);
+      el.hidden = !value;
+      if (value) setText(el, value);
+    };
+
+    function setStatus(label, live) {
+      setText($("statusLabel"), label);
+      $("status").className = live ? "status status--live" : "status";
+    }
+
+    function hydrate(s) {
+      // `host` is the station, `name` the current show; either may be unset.
+      const label = cfg.name || s.host || s.name || cfg.station;
+      setText($("stationName"), label);
+      document.title = label;
+
+      // Only a second line when the show title says something the heading doesn't.
+      setOptional("showName", s.name && s.name !== label ? s.name : "");
+      setOptional("description", s.description || "");
+      setText($("channelId"), s.id ?? cfg.station);
+
+      const art = $("art");
+      art.hidden = !s.image;
+      if (s.image && art.getAttribute("src") !== s.image) art.src = s.image;
+    }
+
     async function pollStatus() {
       try {
         const s = await (await fetch(infoUrl, { cache: "no-store" })).json();
-        // `host` is the station, `name` the current show; either may be unset.
-        const label = cfg.name || s.host || s.name || cfg.station;
-        $("stationName").textContent = label;
-        document.title = label;
-        $("channelId").textContent = s.id ?? cfg.station;
+        hydrate(s);
         streamUrl = s.streamUrl;
 
-        $("statusLabel").textContent = s.online ? "Live" : "Offline";
-        $("statusLabel").className = s.online ? "header__live" : "header__offline";
-        $("listeners").textContent = s.online ? (s.listeners ?? 0) : "—";
+        setStatus(s.online ? "Live" : "Offline", s.online);
+        setText($("listeners"), s.online ? String(s.listeners ?? 0) : "—");
         // Only block the button when the station is definitively off air.
         $("btn").disabled = (!s.online || !streamUrl) && !player;
       } catch {
-        $("statusLabel").textContent = "Status unavailable";
-        $("statusLabel").className = "header__offline";
+        setStatus("Unavailable", false);
         $("btn").disabled = !streamUrl && !player;
       }
     }
@@ -183,8 +287,7 @@
       player = new LowLatencyMp3Player($("audio"), streamUrl, {
         targetLatency: CUSHION,
         onStats: (s) => {
-          $("latency").textContent =
-            s.state === "playing" ? `${s.depth.toFixed(2)}s` : s.state;
+          setText($("latency"), s.state === "playing" ? `${s.depth.toFixed(2)}s` : s.state);
         },
       });
       player.start();

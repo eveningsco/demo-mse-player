@@ -194,7 +194,7 @@ the site on every push to `main`.
 ## Files
 
 ```
-index.html   The page — plain CSS, no dependencies, no build step
+index.html   The page — shadcn/ui dark tokens in plain CSS, no build step
 player.js    LowLatencyMp3Player — the reusable, dependency-free player class
 .github/     GitHub Pages deploy workflow
 ```
